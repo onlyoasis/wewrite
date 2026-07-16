@@ -303,9 +303,9 @@ class TestAIGCFooter:
         result = imp_converter.convert("# T\n\n内容")
         assert "AI 辅助创作" in result.html
 
-    def test_professional_clean_no_aigc_footer(self, converter):
+    def test_professional_clean_has_aigc_footer(self, converter):
         result = converter.convert("# T\n\n内容")
-        assert "AI 辅助创作" not in result.html
+        assert "AI 辅助创作" in result.html
 
 
 # ===================================================================
@@ -313,19 +313,18 @@ class TestAIGCFooter:
 # ===================================================================
 
 class TestCSSRandomization:
-    def test_output_varies_between_runs(self, imp_theme):
-        """Run conversion multiple times; at least some outputs should differ."""
+    def test_impeccable_output_is_deterministic(self, imp_theme):
+        """The same input and theme must always produce identical output."""
         md = "# T\n\n段落文本内容，需要足够长才能触发随机化。\n\n## 二级标题\n\n更多段落。"
         outputs = set()
         for _ in range(10):
             c = WeChatConverter(theme=imp_theme)
             result = c.convert(md)
             outputs.add(result.html)
-        # With randomization, we expect at least 2 distinct outputs in 10 runs
-        assert len(outputs) >= 2, "CSS randomization did not produce varied output"
+        assert len(outputs) == 1
 
     def test_professional_clean_no_randomization(self, pro_theme):
-        """professional-clean has no css_randomize — output should be deterministic."""
+        """professional-clean output should be deterministic."""
         md = "# T\n\n段落文本。\n\n## 二级标题"
         outputs = set()
         for _ in range(5):

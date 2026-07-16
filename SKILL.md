@@ -410,7 +410,7 @@ python3 {skill_dir}/toolkit/image_gen.py --prompt "{该图的结构化提示词}
 
 **如果 `skip_publish = true`** → 直接走 preview。
 
-Converter 自动处理：CJK 加空格、加粗标点外移、列表转 section、外链转脚注、暗黑模式、容器语法、AIGC 声明（impeccable 主题自动追加）、CSS 随机扰动（反低创检测指纹）。
+Converter 自动处理：CJK 加空格、加粗标点外移、列表转 section、外链转脚注、暗黑模式、容器语法，以及对所有主题强制追加的 AIGC 声明。不得删除或隐藏该声明，也不得通过样式变化规避平台审核。
 
 ```bash
 # 发布

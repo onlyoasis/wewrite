@@ -45,7 +45,8 @@ Close-up of hands typing on a mechanical keyboard, screen showing [具体内容]
 - **辅色**：琥珀 #c4820e → prompt 中用 `amber`, `gold`, `warm accent`
 - **禁止**：紫色渐变、蓝色霓虹、AI 典型审美
 
-## 图注规则
+## 图注与合规
 
-- ❌ 禁止写 "图片由AI生成"、"AI配图，仅示意"
-- ✅ 可以写简短内容说明，或直接不加图注
+- AI 生成配图按平台要求标识，并准确说明其为示意图。
+- 不得把 AI 生成图片描述为实拍、官方截图或真实事件照片。
+- 真实截图必须来自实际运行，并遮挡 token、账号和个人信息。

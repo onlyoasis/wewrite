@@ -1,5 +1,5 @@
 name: "impeccable"
-description: "基于 Impeccable 设计语言，衬线正文+无衬线标题，深青+琥珀双色，反AI味排版"
+description: "基于 Impeccable 设计语言，衬线正文+无衬线标题，深青+琥珀双色，编辑式排版"
 # --- 反模式清单 ---
 # ❌ 紫色/蓝色渐变（AI味太重）
 # ❌ 纯灰 #666 或纯黑 #000 文字
@@ -37,16 +37,6 @@ colors:
     quote_bg: "#1e2e28"
     quote_border: "#3db897"
     highlight_bg: "#2a2518"
-# --- 特殊标记 ---
-aigc_footer: true
-css_randomize: true
-css_randomize_ranges:
-  body_font_size: [16, 17]
-  body_line_height: [1.8, 1.95]
-  body_letter_spacing: [0.2, 0.5]
-  p_margin_bottom: [20, 28]
-  h2_font_size: [21, 23]
-  h2_margin_top: [36, 44]
 base_css: |
   body {
     font-family: 'Noto Serif SC', 'Source Han Serif SC', Georgia, 'Songti SC', 'SimSun', serif;
