@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date as date_type
 from typing import Any, Callable
+from urllib.parse import urlsplit, urlunsplit
 
 import requests
 
@@ -12,6 +13,8 @@ import requests
 API_BASE_URL = "https://api.weixin.qq.com"
 MASS_SEND_PATH = "/cgi-bin/message/mass/sendall"
 MASS_STATUS_PATH = "/cgi-bin/message/mass/get"
+FREE_PUBLISH_SUBMIT_PATH = "/cgi-bin/freepublish/submit"
+FREE_PUBLISH_STATUS_PATH = "/cgi-bin/freepublish/get"
 DATACUBE_ENDPOINTS = {
     "getarticleread",
     "getarticleshare",
@@ -37,6 +40,20 @@ class MassStatus:
     total_count: int
     sent_count: int
     error_count: int
+
+
+@dataclass(frozen=True)
+class FreePublishSubmission:
+    publish_id: str
+    msg_data_id: str | None
+
+
+@dataclass(frozen=True)
+class FreePublishStatus:
+    publish_id: str
+    status: int
+    article_id: str | None
+    article_url: str | None
 
 
 class WeChatAPIError(RuntimeError):
@@ -180,6 +197,88 @@ def get_mass_status(
         total_count=_count(payload, "total_count"),
         sent_count=_count(payload, "sent_count"),
         error_count=_count(payload, "error_count"),
+    )
+
+
+def _article_url(value: Any) -> str:
+    raw = _required_text("article_url", value)
+    parsed = urlsplit(raw)
+    if parsed.scheme not in {"http", "https"} or parsed.netloc != "mp.weixin.qq.com":
+        raise WeChatAPIError(
+            -2,
+            "invalid article_url",
+            path=FREE_PUBLISH_STATUS_PATH,
+        )
+    return urlunsplit(("https", parsed.netloc, parsed.path, parsed.query, parsed.fragment))
+
+
+def submit_free_publish(
+    access_token: str,
+    media_id: str,
+    *,
+    request_post: Callable[..., Any] = requests.post,
+) -> FreePublishSubmission:
+    """Submit one draft for direct publication without a mass send."""
+
+    payload = _post_json(
+        FREE_PUBLISH_SUBMIT_PATH,
+        access_token,
+        {"media_id": _required_text("media_id", media_id)},
+        request_post=request_post,
+    )
+    raw_publish_id = payload.get("publish_id")
+    if isinstance(raw_publish_id, bool) or not isinstance(raw_publish_id, (str, int)):
+        raise WeChatAPIError(-2, "invalid publish_id", path=FREE_PUBLISH_SUBMIT_PATH)
+    publish_id = str(raw_publish_id).strip()
+    if not publish_id:
+        raise WeChatAPIError(-2, "invalid publish_id", path=FREE_PUBLISH_SUBMIT_PATH)
+    raw_msg_data_id = payload.get("msg_data_id")
+    msg_data_id = None if raw_msg_data_id in (None, "") else str(raw_msg_data_id)
+    return FreePublishSubmission(publish_id=publish_id, msg_data_id=msg_data_id)
+
+
+def get_free_publish_status(
+    access_token: str,
+    publish_id: str,
+    *,
+    request_post: Callable[..., Any] = requests.post,
+) -> FreePublishStatus:
+    """Return direct-publication status and its final article URL when ready."""
+
+    requested_id = _required_text("publish_id", publish_id)
+    payload = _post_json(
+        FREE_PUBLISH_STATUS_PATH,
+        access_token,
+        {"publish_id": requested_id},
+        request_post=request_post,
+    )
+    try:
+        status = int(payload["publish_status"])
+    except (KeyError, TypeError, ValueError):
+        raise WeChatAPIError(
+            -2,
+            "invalid publish_status",
+            path=FREE_PUBLISH_STATUS_PATH,
+        ) from None
+
+    article_id = payload.get("article_id")
+    article_url = None
+    if status == 0:
+        detail = payload.get("article_detail")
+        items = detail.get("item") if isinstance(detail, dict) else None
+        if not isinstance(items, list) or not items or not isinstance(items[0], dict):
+            raise WeChatAPIError(
+                -2,
+                "missing article detail",
+                path=FREE_PUBLISH_STATUS_PATH,
+            )
+        article_url = _article_url(items[0].get("article_url"))
+
+    return FreePublishStatus(
+        publish_id=str(payload.get("publish_id") or requested_id),
+        status=status,
+        article_id=None if article_id in (None, "") else str(article_id),
+        article_url=article_url,
     )
 
 

@@ -8,12 +8,16 @@ import pytest
 import requests
 
 from toolkit.wechat_growth_api import (
+    FreePublishStatus,
+    FreePublishSubmission,
     MassSendResult,
     MassStatus,
     WeChatAPIError,
     fetch_datacube,
+    get_free_publish_status,
     get_mass_status,
     send_all,
+    submit_free_publish,
 )
 
 
@@ -28,6 +32,76 @@ class FakeResponse:
 
     def json(self):
         return self._payload
+
+
+def test_submit_free_publish_returns_publish_identifiers():
+    calls = []
+
+    def fake_post(url, *, params, json, timeout):
+        calls.append((url, params, json, timeout))
+        return FakeResponse(
+            {"errcode": 0, "publish_id": 1000000001, "msg_data_id": "data-1"}
+        )
+
+    result = submit_free_publish("secret-token", "draft-1", request_post=fake_post)
+
+    assert result == FreePublishSubmission("1000000001", "data-1")
+    assert calls[0][0].endswith("/cgi-bin/freepublish/submit")
+    assert calls[0][2] == {"media_id": "draft-1"}
+
+
+def test_get_free_publish_status_returns_normalized_article_url():
+    def fake_post(url, *, params, json, timeout):
+        return FakeResponse(
+            {
+                "errcode": 0,
+                "publish_id": "publish-1",
+                "publish_status": 0,
+                "article_id": "article-1",
+                "article_detail": {
+                    "item": [
+                        {
+                            "idx": 1,
+                            "article_url": "http://mp.weixin.qq.com/s?__biz=test",
+                        }
+                    ]
+                },
+            }
+        )
+
+    result = get_free_publish_status("token", "publish-1", request_post=fake_post)
+
+    assert result == FreePublishStatus(
+        publish_id="publish-1",
+        status=0,
+        article_id="article-1",
+        article_url="https://mp.weixin.qq.com/s?__biz=test",
+    )
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"errcode": 0},
+        {"errcode": 0, "publish_id": "publish-1", "publish_status": "bad"},
+        {"errcode": 0, "publish_id": "publish-1", "publish_status": 0},
+        {
+            "errcode": 0,
+            "publish_id": "publish-1",
+            "publish_status": 0,
+            "article_detail": {"item": [{"article_url": "https://evil.example/a"}]},
+        },
+    ],
+)
+def test_free_publish_rejects_missing_or_untrusted_fields(payload):
+    def fake_post(url, *, params, json, timeout):
+        return FakeResponse(payload)
+
+    with pytest.raises((ValueError, WeChatAPIError)):
+        if "publish_status" in payload:
+            get_free_publish_status("token", "publish-1", request_post=fake_post)
+        else:
+            submit_free_publish("token", "draft-1", request_post=fake_post)
 
 
 def test_send_all_builds_safe_mpnews_request():
